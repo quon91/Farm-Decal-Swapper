@@ -3,6 +3,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const APP = window.fds || null;               // desktop bridge (Electron preload) when present
+let Active = null;                             // Active mods view (active.js)
 const S = {
   lib: [], view: 'mods', tab: 'logos', mods: [], modsDir: '',
   mod: null,       // { zip, name, path, kind, prefix, files, entries, analysis, title, edits, groups, textEdits, thumbs }
@@ -101,8 +102,8 @@ function initSettings() {
 function setView(v) {
   if (v === 'mod' && !S.mod) v = 'mods';
   S.view = v;
-  for (const id of ['mods', 'mod', 'library', 'maker', 'settings']) $('view-' + id).hidden = id !== v;
-  if (v === 'maker') initMaker();
+  for (const id of ['mods', 'mod', 'active', 'library', 'maker', 'settings']) $('view-' + id).hidden = id !== v;
+  if (v === 'maker') initMaker(); if (v === 'active' && Active) Active.show();
   document.querySelectorAll('.nav').forEach(b => { if (b.dataset.view === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   window.scrollTo(0, 0);
   if (v === 'mods' && S.mods && S.mods.length) renderModGrid(); // badges follow the open mod and settings
@@ -2501,6 +2502,7 @@ async function lmPng() {
     store.set('seededIds', JSON.stringify(done)); store.set('seeded', '1');
   }
   await loadPictures(); renderPics();
+  Active = window.ActiveInit ? window.ActiveInit({ $, S, APP, store, toast, tick, cleanErr, loadModsFolder }) : null;
   renderLib(); brandUI(); setView('mods'); loadModsFolder();
 })();
 })();

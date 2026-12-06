@@ -385,3 +385,23 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .opthead .row-between{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #tab-specs>.check{font-size:.88rem;max-width:80ch}
 @media (max-width:560px){.specrow{grid-template-columns:minmax(0,1fr) 7em 3.5em}.specrow .was{grid-column:1/-1}}
+/* active mods */
+.ico-act{border-radius:99px;box-shadow:inset 7px 0 0 -3px currentColor}
+.actpresets{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.actpresets select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:.35em .6em;flex:1 1 220px;min-width:0;max-width:100%}
+.actpresets input[type=text]{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:.35em .6em;flex:1 1 200px;min-width:0;font:inherit}
+.actpresets .row-wrap{align-items:center}
+.actlist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden}
+.actrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;padding:9px 14px;border-top:1px solid var(--line);cursor:pointer}
+.actrow:first-child{border-top:0}
+.actrow input{margin-top:4px;width:17px;height:17px}
+.actrow .what{display:flex;flex-direction:column;gap:2px;min-width:0}
+.actrow .what b{font-weight:600;font-size:.92rem;overflow-wrap:anywhere}
+.actrow .what .mono{font-size:.74rem;overflow-wrap:anywhere}
+.actrow .badges{margin-top:2px}
+.actrow.isoff .what b{color:var(--muted)}
+.actrow.changed{background:var(--accent-soft)}
+.actbar{position:sticky;bottom:0;z-index:5;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);box-shadow:0 -6px 18px -10px rgba(0,0,0,.35)}
+.actbar .grow{flex:1 1 260px;min-width:0}
+.actbar #actWarn{color:var(--warn)}
+.badge:empty{display:none}

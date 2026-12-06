@@ -20,6 +20,7 @@
     <div class="navlist">
       <button type="button" class="nav" data-view="mods" aria-current="page"><span class="ico ico-mods"></span>Mods</button>
       <button type="button" class="nav" data-view="mod" id="navMod" hidden><span class="ico ico-open"></span><span class="nav-mod-name" id="navModName">Open mod</span><span class="badge" id="navChanges" hidden></span></button>
+      <button type="button" class="nav" data-view="active" id="navActive" hidden><span class="ico ico-act"></span>Active mods<span class="badge soft" id="navOffCount"></span></button>
       <button type="button" class="nav" data-view="library"><span class="ico ico-lib"></span>Logo library<span class="badge soft" id="navLibCount"></span></button>
       <button type="button" class="nav" data-view="maker"><span class="ico ico-make"></span>Logo maker</button>
       <button type="button" class="nav" data-view="settings"><span class="ico ico-set"></span>Settings</button>
@@ -55,6 +56,32 @@
         <div class="row-wrap" style="margin:-4px 0 12px"><button type="button" class="btn small" id="btnFixMods" hidden>Update my edited mods to my copies</button><button type="button" class="btn small" id="btnCheckMods" hidden>Check my mods for problems</button><button type="button" class="btn small" id="btnRevertMods" hidden>Revert mods to original</button></div>
         <div class="flagbar" id="flagBar" hidden><div><b id="flagTitle"></b><span class="muted" id="flagText"></span></div><button type="button" class="btn small primary" id="flagFix">Review and fix</button></div>
         <div class="modgrid" id="modGrid"></div>
+      </div>
+    </section>
+
+    <!-- ======= ACTIVE MODS ======= -->
+    <section class="view" id="view-active" hidden>
+      <header class="vhead">
+        <div><h1>Active mods</h1><p class="muted">Turn mods off to take them out of the game without deleting them, and back on when you want them. Turned-off mods wait in <span class="mono">Documents\Farm Decal Swapper\Mods turned off</span>.</p></div>
+        <div class="vacts"><button type="button" class="btn" id="actOpenOff">Open Mods turned off</button></div>
+      </header>
+      <div class="actpresets">
+        <div class="field"><label for="actSave">Only what a savegame uses</label>
+          <div class="row-wrap"><select id="actSave"></select><button type="button" class="btn small" id="actSaveGo">Pick these</button></div>
+          <p class="muted hint" id="actSaveInfo"></p></div>
+        <div class="field"><label for="actSet">My mod sets</label>
+          <div class="row-wrap"><select id="actSet"></select><button type="button" class="btn small" id="actSetGo">Pick these</button><button type="button" class="btn small" id="actSetSave">Save what’s ticked as a set…</button><button type="button" class="btn small danger" id="actSetDel">Delete set</button></div>
+          <div class="row-wrap" id="actSetNameRow" hidden><input type="text" id="actSetName" maxlength="40" placeholder="Set name, like Dundee or Stream"><button type="button" class="btn small primary" id="actSetNameOk">Save set</button><button type="button" class="btn small" id="actSetNameCancel">Cancel</button></div></div>
+      </div>
+      <div class="toolbar">
+        <input type="search" id="actSearch" placeholder="Search mods" aria-label="Search mods">
+        <div class="segs" id="actFilter" role="group" aria-label="Show"><button type="button" data-f="all" aria-pressed="true">All <span></span></button><button type="button" data-f="on">On <span></span></button><button type="button" data-f="off">Off <span></span></button><button type="button" data-f="chg">Changing <span></span></button></div>
+        <div class="row-wrap"><button type="button" class="btn small" id="actAllOn">Tick all shown</button><button type="button" class="btn small" id="actAllOff">Untick all shown</button></div>
+      </div>
+      <div class="actlist" id="actList"></div>
+      <div class="actbar" id="actBar" hidden>
+        <div class="grow"><b id="actSum"></b><div class="muted hint" id="actWarn"></div></div>
+        <button type="button" class="btn" id="actUndo">Undo</button><button type="button" class="btn primary" id="actApply">Apply</button>
       </div>
     </section>
 
@@ -478,6 +505,7 @@
 <script src="logomaker.js"></script>
 <script src="modcheck.js"></script>
 <script src="specs.js"></script>
+<script src="active.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
