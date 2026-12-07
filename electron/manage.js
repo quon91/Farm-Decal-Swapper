@@ -71,7 +71,7 @@ function zipNames(file) {
 }
 
 module.exports = function register(ctx) {
-  const { net, shell } = require('electron');
+  const { shell } = require('electron');
   const { ipcMain, app, dialog, readZipEntries, gameRunning, BACKUPS, MODS_OFF, GAME_DIR, stamp, moveAny, listModsIn, win } = ctx;
   const text = b => b ? b.toString('utf8').replace(/^﻿/, '') : null;
   const atomicWrite = async (p, data) => { const tmp = p + '.fds'; await fsp.writeFile(tmp, data); await fsp.rename(tmp, p); };
@@ -279,40 +279,80 @@ module.exports = function register(ctx) {
     return { done, skipped };
   }
 
-  /* ----- ModHub (online, only when that page is open): the official site's pages, its pictures, and downloading a mod ----- */
-  const HUB_OK = u => { try { const h = new URL(u).hostname; return new URL(u).protocol === 'https:' && (/^(www\.)?farming-simulator\.com$/i.test(h) || /\.giants-software\.com$/i.test(h)); } catch (e) { return false; } };
-  const hubFetch = async u => { if (!HUB_OK(u)) throw new Error('Not a ModHub address');
-    if (process.env.FDS_HUB_FAKE) { const U = new URL(u), f = U.pathname.endsWith('mods.php') ? `list-${U.searchParams.get('filter')}-${U.searchParams.get('page')}.html` : U.pathname.endsWith('mod.php') ? `mod-${U.searchParams.get('mod_id')}.html` : path.basename(U.pathname); // tests only
-      const p = path.join(process.env.FDS_HUB_FAKE, f); if (!fs.existsSync(p)) return new Response('missing', { status: 404 }); return new Response(fs.readFileSync(p), { headers: { 'content-length': String(fs.statSync(p).size) } }); }
-    const r = await net.fetch(u, { headers: { 'Accept-Language': 'en' } }); if (!r.ok) throw new Error('ModHub answered ' + r.status); return r; };
-  ipcMain.handle('hubList', async (_e, { filter = 'latest', page = 0 }) => {
-    try { return { html: await (await hubFetch(`https://www.farming-simulator.com/mods.php?title=fs2025&filter=${encodeURIComponent(filter)}&page=${+page || 0}&lang=en`)).text() }; } catch (e) { return { error: e.message }; }
-  });
-  ipcMain.handle('hubMod', async (_e, id) => {
-    try { return { html: await (await hubFetch(`https://www.farming-simulator.com/mod.php?mod_id=${+id}&title=fs2025&lang=en`)).text() }; } catch (e) { return { error: e.message }; }
-  });
+  /* ----- Online mods (only while the Get mods page is open): the official ModHub and itch.io, in their own session ----- */
+  const host = u => { try { const x = new URL(u); return x.protocol === 'https:' ? x.hostname.toLowerCase() : ''; } catch (e) { return ''; } };
+  const IS_HUB = u => /^(www\.)?farming-simulator\.com$|\.giants-software\.com$/.test(host(u));
+  const IS_ITCH = u => /^(.+\.)?itch\.io$|\.itch\.zone$/.test(host(u));
+  const IS_ITCH_FILE = u => IS_ITCH(u) || /\.r2\.cloudflarestorage\.com$|\.amazonaws\.com$/.test(host(u)); // where itch.io keeps the files themselves
+  const ONLINE_OK = u => IS_HUB(u) || IS_ITCH(u);
+  let ses = null;
+  const onlineSession = () => ses || (ses = require('electron').session.fromPartition('persist:fds-online'));
+  const FAKE = process.env.FDS_HUB_FAKE; // tests only: answers from files in that folder
+  const fakeFile = (u, method) => { const U = new URL(u), p = U.pathname, slug = p.split('/').filter(Boolean)[0] || '', sort = (p.match(/^\/game-mods\/([\w-]+)\/tag-/) || [])[1] || 'popular';
+    if (p.endsWith('mods.php')) return `list-${U.searchParams.get('filter')}-${U.searchParams.get('page')}.html`;
+    if (p.endsWith('mod.php')) return `mod-${U.searchParams.get('mod_id')}.html`;
+    if (/^\/game-mods\//.test(p)) return `itch-list-${sort}-${U.searchParams.get('page') || 1}.html`;
+    if (/\/download_url$/.test(p)) return `itch-dlurl-${slug}.json`;
+    if (/\/download\//.test(p)) return `itch-download-${slug}.html`;
+    if (/\/file\/\d+$/.test(p)) return `itch-file-${p.split('/').pop()}.json`;
+    if (IS_ITCH(u) && U.hostname.split('.').length === 3 && /\.itch\.io$/.test(U.hostname) && p.split('/').filter(Boolean).length === 1 && method !== 'POST') return `itch-game-${slug}.html`;
+    return path.basename(p); };
+  const onlineFetch = async (u, opts = {}, ok = ONLINE_OK) => {
+    if (!ok(u)) throw new Error('Not an address this page goes to');
+    if (FAKE) { const p = path.join(FAKE, fakeFile(u, opts.method)); if (!fs.existsSync(p)) throw new Error('answered 404 (' + path.basename(p) + ')'); return new Response(fs.readFileSync(p), { headers: { 'content-length': String(fs.statSync(p).size) } }); }
+    // ModHub's picture and file servers answer only requests that come "from" ModHub, like a browser's do
+    const ref = IS_HUB(u) ? { Referer: 'https://www.farming-simulator.com/' } : {};
+    const r = await onlineSession().fetch(u, { ...opts, referrerPolicy: 'unsafe-url', headers: { 'Accept-Language': 'en', ...ref, ...(opts.headers || {}) } });
+    if (!r.ok) throw new Error((IS_HUB(u) ? 'ModHub' : 'itch.io') + ' answered ' + r.status); return r;
+  };
+  const page = async u => ({ html: await (await onlineFetch(u)).text() });
+  const wrap = f => async (...a) => { try { return await f(...a); } catch (e) { return { error: e.message }; } };
+  ipcMain.handle('hubList', wrap((_e, { filter = 'latest', page: n = 0 }) => page(`https://www.farming-simulator.com/mods.php?title=fs2025&filter=${encodeURIComponent(filter)}&page=${+n || 0}&lang=en`)));
+  ipcMain.handle('hubMod', wrap((_e, id) => page(`https://www.farming-simulator.com/mod.php?mod_id=${+id}&title=fs2025&lang=en`)));
+  const ITCH_SORTS = { popular: '', newest: 'newest/', 'top-rated': 'top-rated/', free: 'free/', 'newest-free': 'newest/free/' };
+  ipcMain.handle('itchList', wrap((_e, { sort = 'newest', page: n = 1 }) => page(`https://itch.io/game-mods/${ITCH_SORTS[sort] ?? 'newest/'}tag-farming-simulator-25${+n > 1 ? '?page=' + (+n) : ''}`)));
+  const itchGame = u => { if (!/\.itch\.io$/.test(host(u))) throw new Error('Not an itch.io page'); const x = new URL(u); return `https://${x.hostname}/${x.pathname.split('/').filter(Boolean)[0]}`; };
+  ipcMain.handle('itchGame', wrap((_e, u) => page(itchGame(u))));
+  // "Name your own price" pages: the same "No thanks, just take me to the downloads" a browser gets
+  ipcMain.handle('itchDownloadPage', wrap(async (_e, u) => {
+    const g = itchGame(u), r = await (await onlineFetch(g + '/download_url', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' }, body: '' })).json();
+    if (!r.url || host(r.url) !== host(g)) throw new Error(r.errors ? [].concat(r.errors).join(' ') : 'itch.io didn’t offer a free download');
+    return { html: (await page(r.url)).html, key: (r.url.match(/\/download\/([^/?#]+)/) || [])[1] || '' };
+  }));
   const imgCache = new Map();
   ipcMain.handle('hubImage', async (_e, u) => {
     if (imgCache.has(u)) return imgCache.get(u);
-    try { const b = new Uint8Array(await (await hubFetch(u)).arrayBuffer()); if (imgCache.size > 400) imgCache.delete(imgCache.keys().next().value); imgCache.set(u, b); return b; } catch (e) { return null; }
+    try { const b = new Uint8Array(await (await onlineFetch(u)).arrayBuffer()); if (imgCache.size > 400) imgCache.delete(imgCache.keys().next().value); imgCache.set(u, b); return b; } catch (e) { return null; }
   });
-  ipcMain.handle('hubOpen', (_e, u) => { if (HUB_OK(u)) shell.openExternal(u); });
-  ipcMain.handle('hubDownload', async (e, { url, modsDir, title }) => {
-    if (!HUB_OK(url)) return { error: 'Not a ModHub download' };
-    if (await gameRunning()) return { error: 'game-running' };
-    const dir = path.join(app.getPath('temp'), 'fds-modhub'); await fsp.mkdir(dir, { recursive: true });
-    const name = decodeURIComponent(new URL(url).pathname.split('/').pop() || 'mod.zip').replace(/[^\w.()\- ]+/g, '_'), file = path.join(dir, /\.zip$/i.test(name) ? name : name + '.zip');
+  ipcMain.handle('hubOpen', (_e, u) => { if (/^https:\/\//i.test(u || '')) shell.openExternal(u); });
+  async function fetchAndInstall(e, r, nameHint, modsDir, title) {
+    const dir = path.join(app.getPath('temp'), 'fds-online'); await fsp.mkdir(dir, { recursive: true });
+    const name = (nameHint || 'mod.zip').replace(/[^\w.()\- ]+/g, '_'), file = path.join(dir, /\.zip$/i.test(name) ? name : name + '.zip');
     try {
-      const r = await hubFetch(url), total = +r.headers.get('content-length') || 0, out = fs.createWriteStream(file), reader = r.body.getReader(); let got = 0, last = 0;
+      const total = +r.headers.get('content-length') || 0, out = fs.createWriteStream(file), reader = r.body.getReader(); let got = 0, last = 0;
       for (;;) { const { done, value } = await reader.read(); if (done) break; got += value.length; if (!out.write(Buffer.from(value))) await new Promise(res => out.once('drain', res));
         if (Date.now() - last > 200) { last = Date.now(); e.sender.send('fds-progress', { what: 'download', done: got, total, name: title || name }); } }
       await new Promise(res => out.end(res));
-      const info = await inspectZip(file);
-      if (!['mod', 'pack', 'folder'].includes(info.kind)) return { error: 'The download isn’t an FS25 mod zip' };
+      const info = await inspectZip(file).catch(() => ({ kind: 'bad' }));
+      if (!['mod', 'pack', 'folder'].includes(info.kind)) return { error: /\.(rar|7z)$/i.test(nameHint || '') ? 'It’s a ' + nameHint.split('.').pop().toUpperCase() + ' file, not a zip: open it in your browser and unpack it yourself' : 'The download isn’t an FS25 mod zip' };
       const res = await installItems([{ file, name: info.name, kind: info.kind, modName: info.modName, folder: info.folder, inner: info.inner, replace: true }], modsDir);
       return { ...res, modName: info.modName, version: info.version };
-    } catch (er) { return { error: er.message }; } finally { fsp.unlink(file).catch(() => {}); }
-  });
+    } finally { fsp.unlink(file).catch(() => {}); }
+  }
+  ipcMain.handle('hubDownload', wrap(async (e, { url, modsDir, title }) => {
+    if (!IS_HUB(url)) return { error: 'Not a ModHub download' };
+    if (await gameRunning()) return { error: 'game-running' };
+    return fetchAndInstall(e, await onlineFetch(url), decodeURIComponent(new URL(url).pathname.split('/').pop() || 'mod.zip'), modsDir, title);
+  }));
+  ipcMain.handle('itchDownload', wrap(async (e, { url, uploadId, key, name, modsDir, title }) => {
+    const g = itchGame(url); if (!/^\d+$/.test(String(uploadId))) return { error: 'No such file' };
+    if (await gameRunning()) return { error: 'game-running' };
+    const q = key ? `?source=game_download&key=${encodeURIComponent(key)}` : '?source=view_game&as_props=1&after_download_lightbox=true';
+    const r = await (await onlineFetch(`${g}/file/${uploadId}${q}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' }, body: '' })).json();
+    if (!r.url) return { error: r.errors ? [].concat(r.errors).join(' ') : 'itch.io didn’t hand over the file' };
+    if (r.external || !IS_ITCH_FILE(r.url)) return { external: r.url };
+    return fetchAndInstall(e, await onlineFetch(r.url, {}, IS_ITCH_FILE), name, modsDir, title);
+  }));
   function readZipEntriesBig(file, want = () => true) { // entries of any size (re-packing a wrapped mod)
     return new Promise((resolve, reject) => yauzl.open(file, { lazyEntries: true, autoClose: true }, (err, zip) => {
       if (err) return reject(err); const out = new Map(); zip.readEntry();

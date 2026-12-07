@@ -94,7 +94,7 @@ function initSettings() {
     $('replaceSet').hidden = false; $('brandSet').hidden = false; $('btnOpenOriginals').onclick = () => APP.openPath('originals');
     APP.originalsDir().then(p => $('origPath').textContent = p);
     APP.version().then(v => $('appVer').textContent = 'v' + v);
-    $('sideFoot').textContent = 'Everything runs on your computer. Only the ModHub page goes online.';
+    $('sideFoot').textContent = 'Everything runs on your computer. Only the Get mods page goes online.';
   }
 }
 

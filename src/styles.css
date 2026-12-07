@@ -468,4 +468,10 @@ div.sgv{grid-template-columns:minmax(0,1fr) auto}
 .hubtext b{font-size:.9rem;overflow-wrap:anywhere}.hubtext .muted{font-size:.78rem}
 .hubpics{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
 .hubpics img{width:100%;border-radius:6px;background:var(--sunk);aspect-ratio:16/9;object-fit:cover}
+.itchfiles{display:flex;flex-direction:column;gap:6px}
+.itchfile{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:var(--r);padding:8px 10px}
+.itchfile>.btn{flex-shrink:0}
+.itchfile .grow{flex:1;min-width:0;display:flex;flex-direction:column}.itchfile b{overflow-wrap:anywhere;font-size:.88rem}.itchfile .muted{font-size:.78rem;overflow-wrap:anywhere}
+.mb.b-paid{background:var(--sunk)}
+.hubcard img.nopic{opacity:.35}
 .hubdesc{white-space:pre-wrap;font-size:.86rem;line-height:1.5;max-height:40vh;overflow:auto;border-top:1px solid var(--line);padding-top:8px}
