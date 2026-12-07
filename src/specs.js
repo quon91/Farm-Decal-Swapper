@@ -10,7 +10,7 @@ function scan(text) {
   const out = [], stack = []; let m; TAG.lastIndex = 0;
   while ((m = TAG.exec(text))) {
     if (!m[2]) continue;
-    if (m[1]) { for (let i = stack.length - 1; i >= 0; i--) if (stack[i].name === m[2]) { stack[i].closeStart = m.index; stack.length = i; break; } continue; }
+    if (m[1]) { for (let i = stack.length - 1; i >= 0; i--) if (stack[i].name === m[2]) { stack[i].closeStart = m.index; stack[i].closeEnd = m.index + m[0].length; stack.length = i; break; } continue; }
     const parent = stack[stack.length - 1] || null, el = { name: m[2], start: m.index, end: m.index + m[0].length, attrs: new Map(), parent, kids: [], self: !!m[4] };
     el.path = (parent ? parent.path + '/' : '') + el.name; if (parent) parent.kids.push(el);
     const base = m.index + 1 + m[2].length; let a; ATTR.lastIndex = 0;

@@ -10,7 +10,8 @@ const wants = m => A.want.has(id(m)) ? A.want.get(id(m)) : m.isOn;
 const saveLabel = s => `Savegame ${s.n}` + (s.name ? ` · ${s.name}` : '') + (s.map ? ` · ${s.map}` : '');
 const sets = () => { try { return JSON.parse(store.get('modSets') || '{}') || {}; } catch (e) { return {}; } };
 const findKey = k => all().filter(m => key(m) === k);
-function usedBy() { const u = new Map(); for (const s of A.saves) for (const m of s.mods) { const k = m.name.toLowerCase(); if (!u.has(k)) u.set(k, []); u.get(k).push(s); } return u; }
+const usesOf = s => s.uses || s.mods.filter(m => m.required); // the map, and mods whose vehicles or buildings are in the save
+function usedBy() { const u = new Map(); for (const s of A.saves) for (const m of usesOf(s)) { const k = m.name.toLowerCase(); if (!u.has(k)) u.set(k, []); u.get(k).push(s); } return u; }
 
 async function load() {
   if (!APP || !APP.listModsOff) return;
@@ -75,7 +76,7 @@ function render() {
 function fillPresets() {
   const sv = $('actSave'); sv.innerHTML = '';
   if (!A.saves.length) { sv.innerHTML = '<option value="">No savegames found</option>'; $('actSaveGo').disabled = true; }
-  else { for (const s of A.saves) { const o = document.createElement('option'); o.value = s.id; o.textContent = `${saveLabel(s)} · ${s.mods.length} mod${s.mods.length === 1 ? '' : 's'}`; sv.appendChild(o); } $('actSaveGo').disabled = false; }
+  else { for (const s of A.saves) { const o = document.createElement('option'); o.value = s.id; o.textContent = `${saveLabel(s)} · uses ${usesOf(s).length} mod${usesOf(s).length === 1 ? '' : 's'}`; sv.appendChild(o); } $('actSaveGo').disabled = false; }
   saveInfo();
   const st = $('actSet'), names = Object.keys(sets()).sort((a, b) => a.localeCompare(b)); st.innerHTML = '';
   if (!names.length) st.innerHTML = '<option value="">No sets yet</option>';
@@ -84,8 +85,8 @@ function fillPresets() {
 }
 function saveInfo() {
   const s = A.saves.find(x => x.id === $('actSave').value); if (!s) { $('actSaveInfo').textContent = ''; return; }
-  const miss = s.mods.filter(m => !findKey(m.name.toLowerCase()).length);
-  $('actSaveInfo').textContent = `Ticks the ${s.mods.length} mods this save uses (and what they need) and unticks the rest.` + (miss.length ? ` ${miss.length} of them you don’t have: ${miss.slice(0, 6).map(m => m.title || m.name).join(', ')}${miss.length > 6 ? '…' : ''}.` : '');
+  const u = usesOf(s), miss = u.filter(m => !findKey(m.name.toLowerCase()).length);
+  $('actSaveInfo').textContent = `Ticks the map and the ${u.length - 1 > 0 ? u.length - 1 : 0} mods whose vehicles or buildings are in this save (and what they need), and unticks the rest.` + (miss.length ? ` ${miss.length} of them you don’t have: ${miss.slice(0, 6).map(m => m.name).join(', ')}${miss.length > 6 ? '…' : ''}.` : '');
 }
 async function apply() {
   const { off, on } = changes(); if (!off.length && !on.length) return;
@@ -114,7 +115,16 @@ const shown = () => [...$('actList').querySelectorAll('.actrow')].length ? all()
 $('actAllOn').onclick = () => { for (const m of shown()) turnOn(m); render(); };
 $('actAllOff').onclick = () => { for (const m of shown()) set(m, false); render(); };
 $('actSave').onchange = saveInfo;
-$('actSaveGo').onclick = () => { const s = A.saves.find(x => x.id === $('actSave').value); if (s) pick(s.mods.map(m => m.name), saveLabel(s)); };
+$('actSaveGo').onclick = async () => {
+  const s = A.saves.find(x => x.id === $('actSave').value); if (!s) return; const keys = usesOf(s).map(m => m.name);
+  if ($('actKeepScripts').checked && APP.modDetailsMany) { // script mods it had on (Courseplay, AutoDrive…) don't show up in the save's vehicles, so keep those too
+    const listed = new Set(s.mods.map(m => m.name.toLowerCase())), cands = all().filter(m => listed.has(key(m)));
+    $('actSaveGo').disabled = true; $('actSaveGo').textContent = 'Checking…';
+    try { const det = await APP.modDetailsMany(cands.map(m => m.path)); for (const m of cands) { const d = det[m.path]; if (d && d.scripts && !d.items.length && !d.isMap) keys.push(m.name.replace(/\.zip$/i, '')); } }
+    finally { $('actSaveGo').disabled = false; $('actSaveGo').textContent = 'Pick these'; }
+  }
+  pick(keys, saveLabel(s));
+};
 $('actSetGo').onclick = () => { const n = $('actSet').value, l = sets()[n]; if (l) pick(l, `the set “${n}”`); };
 $('actSetSave').onclick = () => { $('actSetNameRow').hidden = false; $('actSetName').value = ''; $('actSetName').focus(); };
 $('actSetNameCancel').onclick = () => { $('actSetNameRow').hidden = true; };

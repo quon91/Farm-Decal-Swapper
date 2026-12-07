@@ -20,7 +20,10 @@
     <div class="navlist">
       <button type="button" class="nav" data-view="mods" aria-current="page"><span class="ico ico-mods"></span>Mods</button>
       <button type="button" class="nav" data-view="mod" id="navMod" hidden><span class="ico ico-open"></span><span class="nav-mod-name" id="navModName">Open mod</span><span class="badge" id="navChanges" hidden></span></button>
+      <button type="button" class="nav" data-view="library2" id="navLib2" hidden><span class="ico ico-lib2"></span>Mod library</button>
       <button type="button" class="nav" data-view="active" id="navActive" hidden><span class="ico ico-act"></span>Active mods<span class="badge soft" id="navOffCount"></span></button>
+      <button type="button" class="nav" data-view="maps" id="navMaps" hidden><span class="ico ico-map"></span>Maps</button>
+      <button type="button" class="nav" data-view="saves" id="navSaves" hidden><span class="ico ico-save"></span>Savegames</button>
       <button type="button" class="nav" data-view="library"><span class="ico ico-lib"></span>Logo library<span class="badge soft" id="navLibCount"></span></button>
       <button type="button" class="nav" data-view="maker"><span class="ico ico-make"></span>Logo maker</button>
       <button type="button" class="nav" data-view="settings"><span class="ico ico-set"></span>Settings</button>
@@ -68,6 +71,7 @@
       <div class="actpresets">
         <div class="field"><label for="actSave">Only what a savegame uses</label>
           <div class="row-wrap"><select id="actSave"></select><button type="button" class="btn small" id="actSaveGo">Pick these</button></div>
+          <label class="check"><input type="checkbox" id="actKeepScripts" checked> <span>Also keep the script mods it had on (Courseplay, AutoDrive and the like)</span></label>
           <p class="muted hint" id="actSaveInfo"></p></div>
         <div class="field"><label for="actSet">My mod sets</label>
           <div class="row-wrap"><select id="actSet"></select><button type="button" class="btn small" id="actSetGo">Pick these</button><button type="button" class="btn small" id="actSetSave">Save what’s ticked as a set…</button><button type="button" class="btn small danger" id="actSetDel">Delete set</button></div>
@@ -82,6 +86,45 @@
       <div class="actbar" id="actBar" hidden>
         <div class="grow"><b id="actSum"></b><div class="muted hint" id="actWarn"></div></div>
         <button type="button" class="btn" id="actUndo">Undo</button><button type="button" class="btn primary" id="actApply">Apply</button>
+      </div>
+    </section>
+
+    <!-- ======= MOD LIBRARY ======= -->
+    <section class="view" id="view-library2" hidden>
+      <header class="vhead">
+        <div><h1>Mod library</h1><p class="muted">Every mod you have, on and off, sorted by the game’s shop categories. Click one to see what’s inside it.</p></div>
+        <div class="vacts"><button type="button" class="btn primary" id="lbInstall">Install from Downloads</button><button type="button" class="btn" id="lbInstallPick">Install zips…</button><button type="button" class="btn" id="lbInstallFolder">Install from a folder…</button><button type="button" class="btn" id="lbCopy">Copy to another PC…</button></div>
+      </header>
+      <div class="status" id="lbProgress" hidden></div>
+      <div class="toolbar"><input type="search" id="lbSearch" placeholder="Search mods, vehicles, brands" aria-label="Search the library"><span class="muted" id="lbCount"></span><button type="button" class="btn small" id="lbRefresh">Read again</button></div>
+      <div class="chips" id="lbCats" role="group" aria-label="Categories"></div>
+      <div class="lbwrap"><div class="modgrid" id="lbGrid"></div><aside class="lbdetail" id="lbDetail" hidden></aside></div>
+    </section>
+
+    <!-- ======= MAPS ======= -->
+    <section class="view" id="view-maps" hidden>
+      <header class="vhead"><div><h1>Maps</h1><p class="muted">Change a map mod: its name and picture, land prices and starting land, start vehicles, the buildings it places, crop prices, sell points and production chains. No GIANTS Editor needed.</p></div></header>
+      <div class="sglayout">
+        <div class="sglist" id="mpList"></div>
+        <div class="sgedit" id="mpEdit" hidden>
+          <div class="row-between"><div style="min-width:0"><h2 id="mpTitle"></h2><p class="mono muted path" id="mpSub"></p></div></div>
+          <div class="tabs" id="mpTabs" role="tablist"><button type="button" class="tab" data-t="settings">Name & picture</button><button type="button" class="tab" data-t="land">Land</button><button type="button" class="tab" data-t="vehicles">Start vehicles</button><button type="button" class="tab" data-t="buildings">Buildings</button><button type="button" class="tab" data-t="prices">Crop prices</button><button type="button" class="tab" data-t="points">Sell points & productions</button></div>
+          <div id="mpBody"></div>
+          <div class="actbar"><div class="grow"><b id="mpChanged"></b><div class="muted hint">Only the changed files are written into the map, and each save can be undone. Close the game first.</div></div><button type="button" class="btn" id="mpUndo" hidden></button><button type="button" class="btn" id="mpDiscard">Drop changes</button><button type="button" class="btn primary" id="mpSave">Save map</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======= SAVEGAMES ======= -->
+    <section class="view" id="view-saves" hidden>
+      <header class="vhead"><div><h1>Savegames</h1><p class="muted">Money, land, time and weather, and your vehicles in any savegame. The files are backed up before each save. Close the game first.</p></div></header>
+      <div class="sglayout">
+        <div class="sglist" id="sgList"></div>
+        <div class="sgedit" id="sgEdit" hidden>
+          <div class="row-between"><div style="min-width:0"><h2 id="sgTitle"></h2><p class="mono muted path" id="sgSub"></p></div></div>
+          <div id="sgBody"></div>
+          <div class="actbar"><div class="grow"><b id="sgChanged"></b></div><button type="button" class="btn" id="sgDiscard">Drop changes</button><button type="button" class="btn primary" id="sgSave">Save savegame</button></div>
+        </div>
       </div>
     </section>
 
@@ -407,6 +450,34 @@
     <div class="edacts"><button type="button" class="btn primary" id="checkFix" disabled>Fix the ticked problems</button><button type="button" class="btn" id="checkAgain">Check again</button></div>
   </div>
 </div>
+<div class="overlay" id="mpSwapDlg" hidden>
+  <div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="mpSwapWhat">
+    <h2 id="mpSwapWhat">Swap for</h2>
+    <select id="mpSwapFrom"></select>
+    <div id="mpSwapList" class="fixlist" style="max-height:55vh;overflow:auto"></div>
+    <p class="muted hint">A building from another map is copied into this map, with every file it uses, under map/imported. It goes where the old one stood.</p>
+    <div class="edacts"><button type="button" class="btn" id="mpSwapClose">Cancel</button></div>
+  </div>
+</div>
+<div class="overlay" id="insDlg" hidden>
+  <div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="insHead">
+    <h2 id="insHead">Install mods</h2>
+    <p class="muted" id="insWhat"></p>
+    <div id="insList" class="fixlist" style="max-height:55vh;overflow:auto"></div>
+    <p class="muted hint">Each mod is checked first: names the game won’t accept are fixed, zips of zips are unpacked, and a mod inside a folder is repacked. Anything replaced goes to Backups. Close the game first.</p>
+    <div class="edacts"><button type="button" class="btn primary" id="insGo" disabled>Install the ticked mods</button><button type="button" class="btn" id="insClose">Cancel</button></div>
+  </div>
+</div>
+<div class="overlay" id="cpDlg" hidden>
+  <div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="cpHead">
+    <h2 id="cpHead">Copy mods to another PC</h2>
+    <div class="field"><label for="cpWhat">What to copy</label><select id="cpWhat"></select></div>
+    <div class="field"><span class="lab">Copy to</span><div class="row-wrap"><span class="mono" id="cpTo"></span><button type="button" class="btn small" id="cpPick">Pick folder…</button></div></div>
+    <p class="muted hint">Pick a USB drive, or the other PC’s mods folder if it’s shared on your network. Mods already there with the same size are skipped. A small set file goes with them, so the other PC can install them with Install from a folder.</p>
+    <p class="muted" id="cpProg"></p>
+    <div class="edacts"><button type="button" class="btn primary" id="cpGo">Copy</button><button type="button" class="btn" id="cpClose">Close</button></div>
+  </div>
+</div>
 <div class="overlay" id="revertDlg" hidden>
   <div class="dlgbox" role="dialog" aria-modal="true" aria-labelledby="revertHead">
     <h2 id="revertHead">Revert mods to original</h2>
@@ -505,7 +576,11 @@
 <script src="logomaker.js"></script>
 <script src="modcheck.js"></script>
 <script src="specs.js"></script>
+<script src="xmled.js"></script>
 <script src="active.js"></script>
+<script src="savegame.js"></script>
+<script src="mapedit.js"></script>
+<script src="library.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -53,7 +53,7 @@ function modInfoFrom(xml) {
   const version = (xml.match(/<version>\s*([^<]+?)\s*<\/version>/i) || [])[1];
   const icon = (xml.match(/<iconFilename>\s*([^<]+?)\s*<\/iconFilename>/i) || [])[1];
   const deps = [...xml.matchAll(/<dependency>\s*([^<]+?)\s*<\/dependency>/gi)].map(m => m[1]);
-  return { title: title ? title.trim() : null, version: version || null, icon: icon ? icon.replace(/\\/g, '/').replace(/\.(png|tga)$/i, '.dds') : null, deps };
+  return { title: title ? title.trim() : null, version: version || null, icon: icon ? icon.replace(/\\/g, '/').replace(/\.(png|tga)$/i, '.dds') : null, deps, isMap: /<maps>\s*<map\b/.test(xml) };
 }
 async function describeZip(full) {
   const st = await fsp.stat(full);
@@ -64,7 +64,7 @@ async function describeZip(full) {
     base.edited = edited;
     const key = Object.keys(first).sort((a, b) => a.length - b.length)[0]; if (!key) return null; // not an FS mod
     const info = modInfoFrom(first[key].toString('utf8').replace(/^﻿/, '')), prefix = key.slice(0, key.length - 'modDesc.xml'.length);
-    Object.assign(base, { title: info.title, version: info.version, deps: info.deps });
+    Object.assign(base, { title: info.title, version: info.version, deps: info.deps, isMap: info.isMap });
     if (info.icon) { const ic = await readZipEntries(full, n => n.toLowerCase() === (prefix + info.icon).toLowerCase()); const k = Object.keys(ic)[0]; if (k) base.icon = new Uint8Array(ic[k]); }
   } catch (e) { return null; }
   return base;
@@ -72,7 +72,7 @@ async function describeZip(full) {
 async function describeFolder(full) {
   const md = path.join(full, 'modDesc.xml'); if (!fs.existsSync(md)) return null;
   const xml = (await fsp.readFile(md, 'utf8')).replace(/^﻿/, ''), info = modInfoFrom(xml);
-  const res = { edited: fs.existsSync(path.join(full, 'custom_decals')), name: path.basename(full), path: full, kind: 'folder', size: 0, mtime: (await fsp.stat(full)).mtimeMs, title: info.title, version: info.version, icon: null, deps: info.deps };
+  const res = { edited: fs.existsSync(path.join(full, 'custom_decals')), name: path.basename(full), path: full, kind: 'folder', size: 0, mtime: (await fsp.stat(full)).mtimeMs, title: info.title, version: info.version, icon: null, deps: info.deps, isMap: info.isMap };
   if (info.icon) { const ip = path.join(full, info.icon); if (fs.existsSync(ip)) res.icon = new Uint8Array(await fsp.readFile(ip)); }
   return res;
 }
@@ -316,21 +316,6 @@ ipcMain.handle('setModsActive', async (_e, { dir, off = [], on = [] }) => {
   }
   return { moved, skipped };
 });
-/** Your savegames and the mods each one uses (careerSavegame.xml lists them). */
-ipcMain.handle('savegames', async (_e, modsDir) => {
-  const roots = [...new Set([modsDir ? path.dirname(modsDir) : null, GAME_DIR()].filter(Boolean))], out = [];
-  for (const root of roots) {
-    let dirs = []; try { dirs = (await fsp.readdir(root, { withFileTypes: true })).filter(d => d.isDirectory() && /^savegame\d+$/i.test(d.name)); } catch (e) { continue; }
-    for (const d of dirs) {
-      let xml; try { xml = await fsp.readFile(path.join(root, d.name, 'careerSavegame.xml'), 'utf8'); } catch (e) { continue; }
-      const tag = t => ((xml.match(new RegExp('<' + t + '>\\s*([^<]*?)\\s*</' + t + '>')) || [])[1] || '').trim();
-      const mods = [...xml.matchAll(/<mod\b[^>]*>/g)].map(m => ({ name: (m[0].match(/\bmodName="([^"]+)"/) || [])[1], title: (m[0].match(/\btitle="([^"]*)"/) || [])[1] || '', required: !/\brequired="false"/.test(m[0]) })).filter(m => m.name);
-      out.push({ id: d.name, n: +d.name.replace(/\D/g, ''), name: tag('savegameName'), map: tag('mapTitle'), saved: tag('saveDateFormatted') || tag('saveDate'), mods });
-    }
-    if (out.length) break;
-  }
-  return out.sort((a, b) => a.n - b.n);
-});
 async function listModsIn(dir) {
   const items = await fsp.readdir(dir, { withFileTypes: true }); const out = [];
   for (const d of items) {
@@ -342,6 +327,7 @@ async function listModsIn(dir) {
   }
   return out.sort((a, b) => (a.title || a.name).localeCompare(b.title || b.name));
 }
+require('./manage')({ ipcMain, app, dialog, readZipEntries, gameRunning, BACKUPS, MODS_OFF, GAME_DIR, stamp, moveAny, listModsIn, win: () => win });
 ipcMain.handle('readFile', async (_e, p) => new Uint8Array(await fsp.readFile(p)));
 ipcMain.handle('readFolder', async (_e, dir) => {
   const files = await walk(dir);

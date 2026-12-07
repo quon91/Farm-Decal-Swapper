@@ -145,4 +145,14 @@ test('specs: reads and writes working speed, capacity and engine power', () => {
   const t2 = Sp.apply(trailer, new Map([['add:speedLimit', '50']])).text;
   assert.ok(/<filename>t.i3d<\/filename>\n        <speedLimit value="50" \/>\n    <\/base>/.test(t2), t2);
 });
+test('zip rewriter: swaps, adds and removes entries and keeps the rest as they were', () => {
+  const { rewriteZip } = require('../electron/manage.js'), fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fdsz-')), empty = path.join(dir, 'e.zip'), a = path.join(dir, 'a.zip'), b = path.join(dir, 'b.zip');
+  const eocd = Buffer.alloc(22); eocd.writeUInt32LE(0x06054b50, 0); fs.writeFileSync(empty, eocd);
+  return rewriteZip(empty, a, new Map([['x.xml', Buffer.from('<x/>')], ['big.bin', Buffer.alloc(50000, 7)], ['gone.txt', Buffer.from('bye')]]))
+    .then(() => rewriteZip(a, b, new Map([['x.xml', Buffer.from('<y/>')], ['gone.txt', null], ['new/n.txt', Buffer.from('hi')]])))
+    .then(() => { const out = require('child_process').execSync(`unzip -l "${b}"`).toString(); assert.ok(/x\.xml/.test(out) && /big\.bin/.test(out) && /new\/n\.txt/.test(out) && !/gone/.test(out), out);
+      assert.strictEqual(require('child_process').execSync(`unzip -p "${b}" x.xml`).toString(), '<y/>'); void zlib; console.log('ok - zip rewriter result checked'); })
+    .catch(e => { console.error('FAIL - zip rewriter', e); process.exitCode = 1; });
+});
 console.log(`\n${n} tests passed`);
