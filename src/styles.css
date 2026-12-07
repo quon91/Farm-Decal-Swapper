@@ -457,3 +457,15 @@ div.sgv{grid-template-columns:minmax(0,1fr) auto}
 .modcard.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .modcard.offcard{opacity:.7}
 .modcard canvas{width:56px;height:56px}
+/* modhub */
+.ico-hub{border-radius:50%;box-shadow:inset 0 0 0 3px var(--field),inset 0 0 0 5px currentColor}
+#hubFilter{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:.4em .6em;font:inherit;max-width:100%}
+.hubgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.hubcard{display:flex;flex-direction:column;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);overflow:hidden;cursor:pointer;padding:0;font:inherit;color:inherit}
+.hubcard:hover{border-color:var(--muted)}
+.hubcard img{width:100%;aspect-ratio:1;object-fit:cover;background:var(--sunk);display:block}
+.hubtext{display:flex;flex-direction:column;gap:3px;padding:8px 10px 10px;min-width:0}
+.hubtext b{font-size:.9rem;overflow-wrap:anywhere}.hubtext .muted{font-size:.78rem}
+.hubpics{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.hubpics img{width:100%;border-radius:6px;background:var(--sunk);aspect-ratio:16/9;object-fit:cover}
+.hubdesc{white-space:pre-wrap;font-size:.86rem;line-height:1.5;max-height:40vh;overflow:auto;border-top:1px solid var(--line);padding-top:8px}

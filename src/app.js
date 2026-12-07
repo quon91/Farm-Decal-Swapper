@@ -3,7 +3,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const APP = window.fds || null;               // desktop bridge (Electron preload) when present
-let Active = null, Saves = null, Maps = null, Library = null; // Active mods, Savegames, Maps, Mod library (their own files)
+let Active = null, Saves = null, Maps = null, Library = null, Hub = null; // Active mods, Savegames, Maps, Mod library (their own files)
 const S = {
   lib: [], view: 'mods', tab: 'logos', mods: [], modsDir: '',
   mod: null,       // { zip, name, path, kind, prefix, files, entries, analysis, title, edits, groups, textEdits, thumbs }
@@ -94,7 +94,7 @@ function initSettings() {
     $('replaceSet').hidden = false; $('brandSet').hidden = false; $('btnOpenOriginals').onclick = () => APP.openPath('originals');
     APP.originalsDir().then(p => $('origPath').textContent = p);
     APP.version().then(v => $('appVer').textContent = 'v' + v);
-    $('sideFoot').textContent = 'Everything runs on your computer. Works offline.';
+    $('sideFoot').textContent = 'Everything runs on your computer. Only the ModHub page goes online.';
   }
 }
 
@@ -102,7 +102,8 @@ function initSettings() {
 function setView(v) {
   if (v === 'mod' && !S.mod) v = 'mods';
   S.view = v;
-  for (const id of ['mods', 'mod', 'active', 'library2', 'maps', 'saves', 'library', 'maker', 'settings']) $('view-' + id).hidden = id !== v;
+  for (const id of ['mods', 'mod', 'hub', 'active', 'library2', 'maps', 'saves', 'library', 'maker', 'settings']) $('view-' + id).hidden = id !== v;
+  if (v === 'hub' && Hub) Hub.show();
   if (v === 'maker') initMaker(); if (v === 'active' && Active) Active.show(); if (v === 'saves' && Saves) Saves.show(); if (v === 'maps' && Maps) Maps.show(); if (v === 'library2' && Library) Library.show();
   document.querySelectorAll('.nav').forEach(b => { if (b.dataset.view === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   window.scrollTo(0, 0);
@@ -2504,7 +2505,8 @@ async function lmPng() {
   await loadPictures(); renderPics();
   Active = window.ActiveInit ? window.ActiveInit({ $, S, APP, store, toast, tick, cleanErr, loadModsFolder }) : null;
   if (APP && APP.saveRead) { const ctx = { $, S, APP, store, toast, tick, cleanErr, gameFile: async rel => { if (!GAME.dir) await findGameData(); return gameFile(rel); }, drawIcon, loadModsFolder, openMod: m => { setView('mods'); openModFromPath(m); }, Active };
-    Saves = window.SavegameInit(ctx); Maps = window.MapEditInit(ctx); Library = window.LibraryInit(ctx); for (const id of ['navSaves', 'navMaps', 'navLib2']) $(id).hidden = false; }
+    Saves = window.SavegameInit(ctx); Maps = window.MapEditInit(ctx); Library = window.LibraryInit(ctx); for (const id of ['navSaves', 'navMaps', 'navLib2']) $(id).hidden = false;
+    if (APP.hubList) { Hub = window.ModHubInit(ctx); $('navHub').hidden = false; } }
   renderLib(); brandUI(); setView('mods'); loadModsFolder();
 })();
 })();

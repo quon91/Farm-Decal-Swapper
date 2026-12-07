@@ -21,6 +21,7 @@
       <button type="button" class="nav" data-view="mods" aria-current="page"><span class="ico ico-mods"></span>Mods</button>
       <button type="button" class="nav" data-view="mod" id="navMod" hidden><span class="ico ico-open"></span><span class="nav-mod-name" id="navModName">Open mod</span><span class="badge" id="navChanges" hidden></span></button>
       <button type="button" class="nav" data-view="library2" id="navLib2" hidden><span class="ico ico-lib2"></span>Mod library</button>
+      <button type="button" class="nav" data-view="hub" id="navHub" hidden><span class="ico ico-hub"></span>ModHub</button>
       <button type="button" class="nav" data-view="active" id="navActive" hidden><span class="ico ico-act"></span>Active mods<span class="badge soft" id="navOffCount"></span></button>
       <button type="button" class="nav" data-view="maps" id="navMaps" hidden><span class="ico ico-map"></span>Maps</button>
       <button type="button" class="nav" data-view="saves" id="navSaves" hidden><span class="ico ico-save"></span>Savegames</button>
@@ -99,6 +100,17 @@
       <div class="toolbar"><input type="search" id="lbSearch" placeholder="Search mods, vehicles, brands" aria-label="Search the library"><span class="muted" id="lbCount"></span><button type="button" class="btn small" id="lbRefresh">Read again</button></div>
       <div class="chips" id="lbCats" role="group" aria-label="Categories"></div>
       <div class="lbwrap"><div class="modgrid" id="lbGrid"></div><aside class="lbdetail" id="lbDetail" hidden></aside></div>
+    </section>
+
+    <!-- ======= MODHUB ======= -->
+    <section class="view" id="view-hub" hidden>
+      <header class="vhead">
+        <div><h1>ModHub</h1><p class="muted">New and updated FS25 mods from the official ModHub. This page goes online only while it’s open; the rest of the app stays offline.</p></div>
+        <div class="vacts"><button type="button" class="btn" id="hubWeb">Open ModHub in your browser</button></div>
+      </header>
+      <div class="toolbar"><div class="row-wrap"><select id="hubFilter" aria-label="Show"><option value="latest">Latest</option></select><button type="button" class="btn small" id="hubReload">Refresh</button></div></div>
+      <div class="status" id="hubStatus" hidden></div>
+      <div class="lbwrap"><div><div class="hubgrid" id="hubGrid"></div><div class="row-wrap" style="justify-content:center;margin-top:14px"><button type="button" class="btn" id="hubMore" hidden>Show more</button></div></div><aside class="lbdetail" id="hubDetail" hidden></aside></div>
     </section>
 
     <!-- ======= MAPS ======= -->
@@ -581,6 +593,7 @@
 <script src="savegame.js"></script>
 <script src="mapedit.js"></script>
 <script src="library.js"></script>
+<script src="modhub.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

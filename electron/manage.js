@@ -71,6 +71,7 @@ function zipNames(file) {
 }
 
 module.exports = function register(ctx) {
+  const { net, shell } = require('electron');
   const { ipcMain, app, dialog, readZipEntries, gameRunning, BACKUPS, MODS_OFF, GAME_DIR, stamp, moveAny, listModsIn, win } = ctx;
   const text = b => b ? b.toString('utf8').replace(/^﻿/, '') : null;
   const atomicWrite = async (p, data) => { const tmp = p + '.fds'; await fsp.writeFile(tmp, data); await fsp.rename(tmp, p); };
@@ -252,6 +253,9 @@ module.exports = function register(ctx) {
   });
   ipcMain.handle('installMods', async (_e, { items, modsDir }) => { // items: [{ file, modName, kind, folder, inner, replace }]
     if (await gameRunning()) return { error: 'game-running' };
+    return installItems(items, modsDir);
+  });
+  async function installItems(items, modsDir) {
     const done = [], skipped = [], tmpDir = path.join(app.getPath('temp'), 'fds-install'); await fsp.mkdir(tmpDir, { recursive: true });
     const put = async (srcFile, modName, replace) => {
       const dest = path.join(modsDir, modName + '.zip');
@@ -273,6 +277,41 @@ module.exports = function register(ctx) {
       } catch (e) { skipped.push({ name: path.basename(it.file), why: e.message }); }
     }
     return { done, skipped };
+  }
+
+  /* ----- ModHub (online, only when that page is open): the official site's pages, its pictures, and downloading a mod ----- */
+  const HUB_OK = u => { try { const h = new URL(u).hostname; return new URL(u).protocol === 'https:' && (/^(www\.)?farming-simulator\.com$/i.test(h) || /\.giants-software\.com$/i.test(h)); } catch (e) { return false; } };
+  const hubFetch = async u => { if (!HUB_OK(u)) throw new Error('Not a ModHub address');
+    if (process.env.FDS_HUB_FAKE) { const U = new URL(u), f = U.pathname.endsWith('mods.php') ? `list-${U.searchParams.get('filter')}-${U.searchParams.get('page')}.html` : U.pathname.endsWith('mod.php') ? `mod-${U.searchParams.get('mod_id')}.html` : path.basename(U.pathname); // tests only
+      const p = path.join(process.env.FDS_HUB_FAKE, f); if (!fs.existsSync(p)) return new Response('missing', { status: 404 }); return new Response(fs.readFileSync(p), { headers: { 'content-length': String(fs.statSync(p).size) } }); }
+    const r = await net.fetch(u, { headers: { 'Accept-Language': 'en' } }); if (!r.ok) throw new Error('ModHub answered ' + r.status); return r; };
+  ipcMain.handle('hubList', async (_e, { filter = 'latest', page = 0 }) => {
+    try { return { html: await (await hubFetch(`https://www.farming-simulator.com/mods.php?title=fs2025&filter=${encodeURIComponent(filter)}&page=${+page || 0}&lang=en`)).text() }; } catch (e) { return { error: e.message }; }
+  });
+  ipcMain.handle('hubMod', async (_e, id) => {
+    try { return { html: await (await hubFetch(`https://www.farming-simulator.com/mod.php?mod_id=${+id}&title=fs2025&lang=en`)).text() }; } catch (e) { return { error: e.message }; }
+  });
+  const imgCache = new Map();
+  ipcMain.handle('hubImage', async (_e, u) => {
+    if (imgCache.has(u)) return imgCache.get(u);
+    try { const b = new Uint8Array(await (await hubFetch(u)).arrayBuffer()); if (imgCache.size > 400) imgCache.delete(imgCache.keys().next().value); imgCache.set(u, b); return b; } catch (e) { return null; }
+  });
+  ipcMain.handle('hubOpen', (_e, u) => { if (HUB_OK(u)) shell.openExternal(u); });
+  ipcMain.handle('hubDownload', async (e, { url, modsDir, title }) => {
+    if (!HUB_OK(url)) return { error: 'Not a ModHub download' };
+    if (await gameRunning()) return { error: 'game-running' };
+    const dir = path.join(app.getPath('temp'), 'fds-modhub'); await fsp.mkdir(dir, { recursive: true });
+    const name = decodeURIComponent(new URL(url).pathname.split('/').pop() || 'mod.zip').replace(/[^\w.()\- ]+/g, '_'), file = path.join(dir, /\.zip$/i.test(name) ? name : name + '.zip');
+    try {
+      const r = await hubFetch(url), total = +r.headers.get('content-length') || 0, out = fs.createWriteStream(file), reader = r.body.getReader(); let got = 0, last = 0;
+      for (;;) { const { done, value } = await reader.read(); if (done) break; got += value.length; if (!out.write(Buffer.from(value))) await new Promise(res => out.once('drain', res));
+        if (Date.now() - last > 200) { last = Date.now(); e.sender.send('fds-progress', { what: 'download', done: got, total, name: title || name }); } }
+      await new Promise(res => out.end(res));
+      const info = await inspectZip(file);
+      if (!['mod', 'pack', 'folder'].includes(info.kind)) return { error: 'The download isn’t an FS25 mod zip' };
+      const res = await installItems([{ file, name: info.name, kind: info.kind, modName: info.modName, folder: info.folder, inner: info.inner, replace: true }], modsDir);
+      return { ...res, modName: info.modName, version: info.version };
+    } catch (er) { return { error: er.message }; } finally { fsp.unlink(file).catch(() => {}); }
   });
   function readZipEntriesBig(file, want = () => true) { // entries of any size (re-packing a wrapped mod)
     return new Promise((resolve, reject) => yauzl.open(file, { lazyEntries: true, autoClose: true }, (err, zip) => {
